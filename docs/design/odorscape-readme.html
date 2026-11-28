@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Odorscape — Project Overview</title>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+
+<div class="cover">
+  <div class="eyebrow">Project overview · Graph neural networks · Olfaction</div>
+  <h1>Odorscape:<br>predicting <em>smell</em><br>from molecular structure</h1>
+  <p class="lede">A graph neural network that predicts what a molecule smells like. It reproduces the
+    <strong style="color:#fff">Principal Odor Map</strong> (Lee et al., <em>Science</em> 2023) via the open-source
+    <a href="https://github.com/BioMachineLearning/openpom">OpenPOM</a> implementation, ported to plain PyTorch.
+    An interactive web app lets you explore the learned odor space and predict new molecules live.</p>
+  <figure><img src="../screenshot.jpg" alt="Odorscape screenshot"></figure>
+  <div class="meta">
+    <div><b>4,983</b>labelled molecules</div>
+    <div><b>138</b>odor descriptors</div>
+    <div><b>0.878</b>test ROC-AUC</div>
+    <div><b>10</b>model ensemble</div>
+  </div>
+</div>
+
+<section>
+  <h2><span class="num">01</span>What it does</h2>
+  <ul class="cards">
+    <li><strong>Learns an odor space.</strong>A message-passing neural network trained on 4,983 molecules labelled with
+      138 odor descriptors (GoodScents + Leffingwell). Its 256-d penultimate layer is the
+      “principal odor map”, where molecules that smell alike sit close together.</li>
+    <li><strong>Predicts new molecules.</strong>Enter any SMILES string to get probabilities for all 138 notes from a
+      10-model ensemble, with the spread across models as uncertainty. You also see where the molecule
+      lands on the map and which known molecules smell most similar.</li>
+    <li><strong>Shows the evidence.</strong>Held-out test ROC-AUC compared against a fingerprint baseline, training
+      curves for every ensemble member, and a per-label ROC browser.</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="num">02</span>Results</h2>
+  <p>Held-out test set: 498 molecules never seen in training (iterative-stratified 80/10/10 split).
+    Metric: ROC-AUC averaged over all 138 odor labels.</p>
+  <div class="stats">
+    <div class="stat"><b>0.878</b><span>10-model MPNN ensemble, test ROC-AUC</span></div>
+    <div class="stat"><b>+0.042</b><span>The graph network beats the fingerprint baseline</span></div>
+    <div class="stat"><b>+0.010</b><span>Ensembling adds over a single model</span></div>
+  </div>
+  <table>
+    <thead><tr><th>Model</th><th class="num">Test ROC-AUC</th></tr></thead>
+    <tbody>
+      <tr><td>Morgan fingerprint + random forest (baseline, same split)</td><td class="num">0.836</td></tr>
+      <tr><td>Single MPNN (mean ± sd over 10 seeds)</td><td class="num">0.868 ± 0.003</td></tr>
+      <tr class="hl"><td>10-model MPNN ensemble</td><td class="num">0.878</td></tr>
+      <tr class="dim"><td>OpenPOM reported (5-fold CV, 10-model ensembles; different protocol)</td><td class="num">0.887</td></tr>
+    </tbody>
+  </table>
+  <div class="notes">
+    <div><h4>Easiest notes (≥10 test positives)</h4>
+      <span class="chip good">alcoholic 0.99</span><span class="chip good">sulfurous 0.99</span><span class="chip good">coffee 0.97</span><span class="chip good">garlic 0.97</span><span class="chip good">onion 0.97</span></div>
+    <div><h4>Hardest notes</h4>
+      <span class="chip hard">animal 0.75</span><span class="chip hard">musty 0.74</span><span class="chip hard">berry 0.73</span><span class="chip hard">metallic 0.70</span><span class="chip hard">grape 0.68</span></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">03</span>Architecture</h2>
+<pre><span class="k">SMILES</span> ─RDKit─▶ graph (134-d atoms, 6-d bonds)
+       ─▶ 5 × [edge-conditioned NNConv + GRU]          <span class="c">(100-d atom states)</span>
+       ─▶ atom ⊕ Σ incoming bond embeddings           <span class="c">(200-d)</span>
+       ─▶ Set2Set (3 steps, 2-layer LSTM)              <span class="c">(400-d molecule vector)</span>
+       ─▶ FFN 392 → 392 → 256  <span class="h">◀── principal odor map</span>
+       ─▶ 138 sigmoid outputs</pre>
+  <p>Loss is OpenPOM’s class-imbalance-weighted multi-label cross-entropy, plus an L1+L2 weight penalty.
+    Optimiser is Adam (lr 1e-3, halved every 640 steps), batch size 128, 62 epochs, ensemble of 10 seeds.</p>
+
+  <h3>What I changed vs. the reference implementation</h3>
+  <table>
+    <thead><tr><th></th><th>OpenPOM</th><th>This project</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Graph library</strong></td><td>DGL + dgl-lifesci + DeepChem</td><td>Pure PyTorch (<code>index_add_</code>, segment softmax)</td></tr>
+      <tr><td><strong>Hardware</strong></td><td>CUDA GPU</td><td>Laptop CPU (Apple M5): 10 models in ~1.5 h, five training in parallel</td></tr>
+      <tr><td><strong>Interface</strong></td><td>Tkinter demo</td><td>Web app: odor map, live prediction, evaluation dashboard</td></tr>
+    </tbody>
+  </table>
+  <div class="callout">The port replicates DeepChem’s behaviour of passing raw <strong>logits</strong> (not sigmoid probabilities) to
+    the loss. Getting this detail wrong leaves validation ROC-AUC stuck near 0.55.</div>
+</section>
+
+<section>
+  <h2><span class="num">04</span>Project layout</h2>
+<pre><span class="k">pom/featurize.py</span>   RDKit → graph featurizer (134 atom / 6 bond features)
+<span class="k">pom/model.py</span>       MPNN-POM: NNConv, GRU, Set2Set, FFN, loss
+<span class="k">pom/train.py</span>       iterative-stratified split + ensemble training
+<span class="k">pom/export.py</span>      evaluation, RF baseline, UMAP odor map → web/data/*.json
+<span class="k">server/app.py</span>      FastAPI: /api/predict + serves the web app
+<span class="k">web/</span>               static front end (vanilla JS, canvas, RDKit.js)
+<span class="k">openpom/</span>           upstream repository (dataset + reference code)</pre>
+</section>
+
+<section>
+  <h2><span class="num">05</span>Run it</h2>
+<pre>uv venv --python 3.11 .venv &amp;&amp; source .venv/bin/activate
+uv pip install torch rdkit pandas numpy scikit-learn scikit-multilearn umap-learn fastapi "uvicorn[standard]"
+git clone https://github.com/BioMachineLearning/openpom.git   <span class="c"># dataset</span>
+
+python -m pom.train --seeds 0,1,2,3,4,5,6,7,8,9   <span class="c"># ~2 h on CPU (run several processes in parallel)</span>
+python -m pom.export                               <span class="c"># metrics, baseline, odor map</span>
+uvicorn server.app:app --port 8000                 <span class="c"># open http://localhost:8000</span></pre>
+  <p>The <code>web/</code> folder also works as a static site (e.g. GitHub Pages). Without the API it still
+    supports exploring the map and looking up any dataset molecule. Only predicting new molecules
+    needs the server.</p>
+</section>
+
+<section>
+  <h2><span class="num">06</span>Credits</h2>
+  <ul class="refs">
+    <li>Lee, B. K. et al. “A principal odor map unifies diverse tasks in olfactory perception.” <em>Science</em> 381, 999–1006 (2023).</li>
+    <li>Barsainyan, A. A., Kumar, R., Saha, P. &amp; Schmuker, M. <em>OpenPOM: Open Principal Odor Map</em> (2023). Dataset curation and reference implementation.</li>
+  </ul>
+</section>
+
+</body>
+</html>

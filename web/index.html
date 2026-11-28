@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odorscape — a principal odor map</title>
+<meta name="description" content="A graph neural network that predicts what a molecule smells like, trained on 4,983 perfumery molecules.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="wordmark" href="#top">Odorscape</a>
+  <nav>
+    <a href="#map">Map</a>
+    <a href="#results">Results</a>
+    <a href="#method">Method</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero" id="map">
+    <div class="hero-text">
+      <h1>What does a molecule smell like?</h1>
+      <p class="lede">A graph neural network read the structures of <span data-stat="n_molecules">4,983</span> perfumery molecules and learned to place each one on a map of smell. Similar scents end up close together. Type a molecule as SMILES to see where it lands.</p>
+    </div>
+
+    <form class="query" id="query" autocomplete="off">
+      <label for="smiles" class="sr-only">SMILES string</label>
+      <input id="smiles" name="smiles" spellcheck="false" placeholder="e.g. COc1cc(C=O)ccc1O" required>
+      <button type="submit">Predict odor</button>
+    </form>
+    <div class="examples" id="examples" aria-label="Example molecules"></div>
+    <p class="mode-note" id="modeNote" hidden></p>
+
+    <div class="stage">
+      <div class="map-wrap">
+        <canvas id="mapCanvas" aria-label="Odor map: each dot is one molecule, coloured by odor family"></canvas>
+        <div class="map-tip" id="mapTip" hidden></div>
+        <div class="map-tools">
+          <div class="note-filter">
+            <label for="noteSearch">Highlight a note</label>
+            <input id="noteSearch" list="noteList" autocomplete="off" placeholder="vanilla, musk, garlic…">
+            <datalist id="noteList"></datalist>
+          </div>
+          <button class="ghost" id="resetView" type="button">Reset view</button>
+        </div>
+        <ul class="legend" id="legend"></ul>
+        <p class="map-hint">Scroll to zoom, drag to pan, click a dot to inspect it.</p>
+      </div>
+
+      <aside class="panel" id="panel" aria-live="polite">
+        <div class="panel-empty" id="panelEmpty">
+          <p class="panel-empty-title">Nothing selected yet</p>
+          <p>Predict a molecule above or click any dot on the map. You'll see its structure, the notes the model expects, and its nearest neighbours in odor space.</p>
+        </div>
+        <div class="panel-body" id="panelBody" hidden>
+          <div class="blotter">
+            <div class="structure" id="structure"></div>
+            <div class="mol-meta">
+              <code id="molSmiles"></code>
+              <dl id="molProps"></dl>
+            </div>
+          </div>
+          <h3 class="panel-h">Predicted notes</h3>
+          <ol class="notes" id="notes"></ol>
+          <div id="truthWrap" hidden>
+            <h3 class="panel-h">Labelled by perfumers as</h3>
+            <p class="truth" id="truth"></p>
+          </div>
+          <h3 class="panel-h">Smells closest to</h3>
+          <ul class="neighbors" id="neighbors"></ul>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="results" id="results">
+    <div class="section-head">
+      <h2>How well it predicts</h2>
+      <p>All scores are measured on <span data-stat="n_test">498</span> molecules the models never saw during training. The metric is ROC-AUC averaged over all 138 odor labels: 0.5 is random guessing and 1.0 is perfect ranking.</p>
+    </div>
+
+    <div class="grid-2">
+      <figure class="fig">
+        <figcaption>Test ROC-AUC compared with baselines and published results</figcaption>
+        <div id="chartCompare" class="chart"></div>
+        <p class="fig-note">OpenPOM's published score comes from 5-fold cross-validation rather than this split, so treat it as a reference point rather than a head-to-head comparison.</p>
+      </figure>
+      <figure class="fig">
+        <figcaption>Validation ROC-AUC during training, one line per ensemble member</figcaption>
+        <div id="chartCurves" class="chart"></div>
+        <p class="fig-note" id="curveNote"></p>
+      </figure>
+    </div>
+
+    <div class="grid-2 labels-block">
+      <figure class="fig">
+        <figcaption>Every odor label, ranked by test ROC-AUC</figcaption>
+        <input class="label-search" id="labelSearch" placeholder="Filter labels" aria-label="Filter odor labels">
+        <div class="label-list" id="labelList" role="listbox" aria-label="Odor labels"></div>
+      </figure>
+      <figure class="fig">
+        <figcaption id="rocTitle">ROC curve</figcaption>
+        <div id="chartRoc" class="chart square"></div>
+        <dl class="roc-stats" id="rocStats"></dl>
+      </figure>
+    </div>
+  </section>
+
+  <section class="method" id="method">
+    <div class="section-head">
+      <h2>How it works</h2>
+      <p>This reproduces the Principal Odor Map from Lee et al. (<i>Science</i>, 2023) via the open-source OpenPOM implementation, re-written in plain PyTorch so it trains on a laptop with no DGL or CUDA.</p>
+    </div>
+    <ol class="pipeline">
+      <li><h3>Molecule to graph</h3><p>RDKit parses the SMILES. Every atom becomes a node with 134 features (element, valence, degree, hydrogens, charge, hybridisation); every bond becomes a pair of directed edges with 6 features.</p></li>
+      <li><h3>Message passing</h3><p>Five rounds of edge-conditioned convolution. Each bond produces its own 100×100 weight matrix, and a GRU updates every atom's state from its neighbours.</p></li>
+      <li><h3>Set2Set readout</h3><p>Atom states are combined with their bond embeddings, then an LSTM attention pool over 3 steps turns the variable-size molecule into one 400-d vector.</p></li>
+      <li><h3>Principal odor map</h3><p>A batch-normalised network (392 → 392 → 256) compresses that vector. The 256-d layer is the odor map: the space plotted above.</p></li>
+      <li><h3>138 notes</h3><p>A final layer scores each descriptor independently. The loss weights rare labels by log(1 + imbalance ratio), and 10 models trained from different seeds are averaged.</p></li>
+    </ol>
+    <div class="notes-grid">
+      <div>
+        <h3>Training setup</h3>
+        <dl class="kv" id="setup"></dl>
+      </div>
+      <div>
+        <h3>Engineering notes</h3>
+        <ul class="eng">
+          <li>Re-implemented NNConv, the dgllife MPNN, and Set2Set using only <code>index_add_</code> and segment softmax, so the model runs on Apple Silicon without DGL.</li>
+          <li>Matched DeepChem's quirk of routing raw logits (not probabilities) into the multi-label loss. Getting this wrong left validation ROC-AUC stuck at 0.55.</li>
+          <li>Second-order iterative stratification splits the data 80/10/10 while keeping rare label pairs in every split. All ensemble members share one seeded split.</li>
+          <li>A Morgan-fingerprint random forest trained on the same split serves as the baseline.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Data and reference implementation: <a href="https://github.com/BioMachineLearning/openpom">OpenPOM</a> by Barsainyan, Kumar, Saha &amp; Schmuker. Model: Lee, B. K. et al. “A principal odor map unifies diverse tasks in olfactory perception.” <i>Science</i> 381, 999–1006 (2023).</p>
+</footer>
+
+<script src="https://unpkg.com/@rdkit/rdkit@2024.3.5-1.0.0/dist/RDKit_minimal.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

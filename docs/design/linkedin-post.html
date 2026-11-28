@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Odorscape — LinkedIn Post</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  .cover h1 { font-size: 58pt; }
+  .cover .lede { font-size: 12.5pt; }
+  .cover figure img { max-height: 125mm; object-fit: cover; object-position: top; }
+  ol.learn { counter-reset: n; list-style: none; padding: 0; margin: 0; display: grid; gap: 3.5mm; }
+  ol.learn li { counter-increment: n; position: relative; padding: 3.5mm 4.5mm 3.5mm 15mm; background: #fff; border: 1px solid var(--line); border-radius: 6px; break-inside: avoid; }
+  ol.learn li::before { content: counter(n, decimal-leading-zero); position: absolute; left: 4.5mm; top: 3.4mm; font: 700 10pt var(--mono); color: var(--violet); }
+  .stack { display: flex; flex-wrap: wrap; gap: 2mm; }
+  .stack .chip { font-size: 9pt; padding: 1mm 3mm; background: var(--night); color: #ece8f7; }
+  .tags { font: 600 8.6pt/1.9 var(--mono); color: var(--violet); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .appendix { background: var(--mist); border-radius: 8px; padding: 5mm 6mm; break-inside: avoid; }
+  .appendix ol { margin: 0; padding-left: 5mm; } .appendix li { margin-bottom: 1.5mm; }
+  .appendix code { background: #fff; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="eyebrow">LinkedIn post · Odorscape</div>
+  <h1>Can a neural network <em>smell?</em></h1>
+  <p class="lede">We can predict a molecule’s boiling point or toxicity from its structure. Smell has always been harder:
+    two molecules that look almost identical can smell completely different, and two that look nothing alike can both smell of vanilla.</p>
+  <figure><img src="../linkedin/1_cover_vanillin.png" alt="The app, predicting vanillin"></figure>
+</div>
+
+<section>
+  <p style="font-size:11.5pt">In 2023, a team led by Brian K. Lee and Alexander Wiltschko published a paper in <em>Science</em>,
+    “A Principal Odor Map”, showing that a graph neural network can learn a map of smell. On that map, molecules that smell alike
+    sit close together. I wanted to understand how it works, so I rebuilt it from the ground up and trained it on my laptop.</p>
+
+  <h2><span class="num">🧪 What I built</span>Odorscape</h2>
+  <ul class="cards">
+    <li>You type in any molecule and it predicts how it smells across 138 descriptors: fruity, musky, garlic, vanilla and more</li>
+    <li>It shows where the molecule lands on a map of ~5,000 perfumery molecules, and which known molecules smell most similar</li>
+    <li>Diacetyl, the molecule behind the smell of butter, was held out of training entirely. The model still predicted
+      “caramellic, sweet, buttery, creamy”, which matches 4 of the 5 notes perfumers assigned it, and its nearest neighbours on the map are all other buttery molecules</li>
+  </ul>
+
+  <h2><span class="num">📊 Results</span>On 498 molecules the model never saw during training</h2>
+  <div class="stats">
+    <div class="stat"><b>0.878</b><span>10-model ensemble, ROC-AUC averaged across 138 odor labels</span></div>
+    <div class="stat"><b>0.836</b><span>Classic fingerprint + random-forest baseline</span></div>
+    <div class="stat"><b>0.887</b><span>OpenPOM reference, different evaluation: comparable, not a head-to-head win</span></div>
+  </div>
+  <figure class="shot"><img src="../linkedin/4_results.png" alt="ROC-AUC vs. baseline and training curves"><figcaption>ROC-AUC vs. baseline + training curves</figcaption></figure>
+
+  <h2><span class="num">🔧 What I actually learned</span>Four lessons from the rebuild</h2>
+  <ol class="learn">
+    <li>I rewrote the model in plain PyTorch: message passing, GRU updates and Set2Set pooling, with no graph library.
+      The original depends on DGL + CUDA, which wouldn’t run on my Mac, and porting it forced me to understand every layer.</li>
+    <li>My first version trained without errors but learned nothing (stuck at 0.55, basically random guessing). The cause was one line:
+      the original framework feeds raw logits into the loss, and I was feeding probabilities. Small detail, huge effect.</li>
+    <li>My parallel training runs were quietly getting different train/test splits, because the splitting algorithm breaks ties randomly.
+      I caught it, fixed the split and retrained everything, so every number above is measured on the same held-out molecules.</li>
+    <li>Averaging 10 models beats any single model (0.868 → 0.878), and the map really does organise itself by scent:
+      highlight “musk” and the musky molecules cluster together.</li>
+  </ol>
+
+  <div class="two" style="margin-top:6mm">
+    <figure class="shot"><img src="../linkedin/3_map_musk.png" alt="Odor map with musk highlighted"><figcaption>The odor map, “musk” highlighted</figcaption></figure>
+    <figure class="shot"><img src="../linkedin/6_how_it_works.png" alt="The model pipeline"><figcaption>How it works</figcaption></figure>
+  </div>
+
+  <h2><span class="num">🛠️ Stack</span>Built with</h2>
+  <div class="stack"><span class="chip">PyTorch</span><span class="chip">RDKit</span><span class="chip">scikit-learn</span><span class="chip">UMAP</span><span class="chip">FastAPI</span><span class="chip">vanilla JS + Canvas</span></div>
+
+  <p style="margin-top:7mm">Huge credit to Lee et al. for the original research and to the OpenPOM team (Barsainyan, Kumar, Saha &amp; Schmuker)
+    for the curated dataset and open-source reference implementation.</p>
+  <p><strong>If you work on ML for chemistry, fragrance or sensory science, I’d love to hear what you’d build on top of an odor map. Happy to share a demo.</strong></p>
+  <p class="tags">#MachineLearning #DeepLearning #GraphNeuralNetworks #PyTorch #Cheminformatics #AI #DataScience #Olfaction #PortfolioProject</p>
+
+  <div class="appendix" style="margin-top:8mm">
+    <h3 style="margin-top:0">Suggested image order (LinkedIn carousel, up to 20 images)</h3>
+    <ol>
+      <li><code>1_cover_vanillin.png</code> – the app, predicting vanillin</li>
+      <li><code>2_prediction_diacetyl_test_set.png</code> – prediction for diacetyl, a molecule held out from training</li>
+      <li><code>3_map_musk.png</code> – the odor map with every “musk” molecule highlighted</li>
+      <li><code>4_results.png</code> – ROC-AUC vs. baseline + training curves</li>
+      <li><code>5_per_label_roc.png</code> – per-label scores and ROC curve</li>
+      <li><code>6_how_it_works.png</code> – the model pipeline</li>
+    </ol>
+  </div>
+</section>
+
+</body>
+</html>
