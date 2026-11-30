@@ -78,7 +78,14 @@ openpom/           upstream repository (dataset + reference code)
 
 ```bash
 # Windows (Python 3.13+)
-pip install torch rdkit pandas numpy scikit-learn scikit-multilearn umap-learn fastapi "uvicorn[standard]"
+git clone https://github.com/parthchourasia4-maker/OdorScape.git
+cd OdorScape
+python -m venv .venv
+.venv\\Scripts\\activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+
+# Download the dataset used by the training pipeline
 git clone https://github.com/BioMachineLearning/openpom.git   # dataset
 
 python -m pom.train --seeds 0,1,2,3,4,5,6,7,8,9   # ~2 h on CPU (run several processes in parallel)
