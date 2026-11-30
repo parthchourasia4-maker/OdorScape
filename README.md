@@ -81,7 +81,7 @@ openpom/           upstream repository (dataset + reference code)
 git clone https://github.com/parthchourasia4-maker/OdorScape.git
 cd OdorScape
 python -m venv .venv
-.venv\\Scripts\\activate
+.venv\Scripts\activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 
