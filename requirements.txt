@@ -1,0 +1,16 @@
+# Core numerical and machine-learning stack
+numpy
+pandas
+scikit-learn
+scikit-multilearn
+
+# Molecular chemistry and graph-model runtime
+rdkit
+torch
+
+# Odor-map dimensionality reduction
+umap-learn
+
+# API server
+fastapi
+uvicorn[standard]
