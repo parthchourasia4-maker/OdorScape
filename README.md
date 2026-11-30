@@ -56,7 +56,7 @@ Optimiser is Adam (lr 1e-3, halved every 640 steps), batch size 128, 62 epochs, 
 | | OpenPOM | This project |
 |---|---|---|
 | Graph library | DGL + dgl-lifesci + DeepChem | Pure PyTorch (`index_add_`, segment softmax) |
-| Hardware | CUDA GPU | Laptop CPU (Apple M5): 10 models in ~1.5 h, five training in parallel |
+| Hardware | CUDA GPU | Windows laptop CPU: 10 models in ~1.5 h, several training in parallel |
 | Interface | Tkinter demo | Web app: odor map, live prediction, evaluation dashboard |
 
 The port replicates DeepChem's behaviour of passing raw **logits** (not sigmoid probabilities) to
@@ -77,8 +77,8 @@ openpom/           upstream repository (dataset + reference code)
 ## Run it
 
 ```bash
-uv venv --python 3.11 .venv && source .venv/bin/activate
-uv pip install torch rdkit pandas numpy scikit-learn scikit-multilearn umap-learn fastapi "uvicorn[standard]"
+# Windows (Python 3.13+)
+pip install torch rdkit pandas numpy scikit-learn scikit-multilearn umap-learn fastapi "uvicorn[standard]"
 git clone https://github.com/BioMachineLearning/openpom.git   # dataset
 
 python -m pom.train --seeds 0,1,2,3,4,5,6,7,8,9   # ~2 h on CPU (run several processes in parallel)
@@ -94,3 +94,7 @@ needs the server.
 
 - Lee, B. K. et al. "A principal odor map unifies diverse tasks in olfactory perception." *Science* 381, 999–1006 (2023).
 - Barsainyan, A. A., Kumar, R., Saha, P. & Schmuker, M. *OpenPOM: Open Principal Odor Map* (2023). Dataset curation and reference implementation.
+
+## Author
+
+Built by **Parth Chourasia** — [GitHub](https://github.com/parthchourasia4-maker)
